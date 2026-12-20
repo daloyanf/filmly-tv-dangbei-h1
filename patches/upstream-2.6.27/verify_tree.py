@@ -7,7 +7,8 @@ smali 注释（如 `const v0, 0x...  # -8.2930312E7f` 的浮点字面量提示�
 
 模式：
   baseline  重放基线（apply_tree + patch_libs 之后、修复脚本之前），19283 个文件
-  fixed     再应用 fix_ripples / fix_popup / fix_settings_vectors / fix_libvlc 之后，
+  fixed     再应用 fix_ripples / fix_popup / fix_settings_vectors / fix_libvlc /
+            fix_window_title / fix_vpuscorer 之后，
             19284 个文件（多一个 librootca.so）
 
 用法：python3 verify_tree.py <dec目录> [--baseline|--fixed]
@@ -17,7 +18,7 @@ import os
 import sys
 
 BASELINE_DIGEST = "4ac57c309229d496e51ae2c36a12a9a3a9f063938741e00fe3c45b864fa42091"
-FIXED_DIGEST = "56a7326dd1a0aabd8918d3e0cf0d6db41d83c2d164742dc2615602a74d8be28c"
+FIXED_DIGEST = "d8d4220ceaadd6e4d7dac72e6b2d22b5779e12b98270f3f70fbf5fb89dcef462"
 # librootca.so 由 NDK clang 编出，下面的摘要对应 r28c（28.2.13676358）
 EXPECTED_FILES = {"--baseline": 19283, "--fixed": 19284}
 

@@ -4,7 +4,7 @@
 
 让当贝 H1（Android 4.4.2）用上网易爆米花 TV（Filmly TV）。官方版最低要求 Android 5.0，本项目提供可在 Android 4.4 上使用的适配包，以及全部补丁和构建脚本。
 
-当前版本 **v1.6.1** 基于官方 **2.6.27** 适配 Android 4.4（`main` 分支）；此前的 2.6.22 版本（v1.0.0–v1.5.2）保留在 `legacy/2.6.22-api19` 分支。
+当前版本 **v1.6.2** 基于官方 **2.6.27** 适配 Android 4.4（`main` 分支）；此前的 2.6.22 版本（v1.0.0–v1.5.2）保留在 `legacy/2.6.22-api19` 分支。
 
 ## 界面截图
 
@@ -20,7 +20,7 @@
 
 | 项目 | 内容 |
 | :--- | :--- |
-| 最新版本 | v1.6.1（2026-12-19）· [Releases](https://github.com/daloyanf/filmly-tv-dangbei-h1/releases/latest) |
+| 最新版本 | v1.6.2（2026-12-20）· [Releases](https://github.com/daloyanf/filmly-tv-dangbei-h1/releases/latest) |
 | 目标设备 | 当贝 H1（海思 Hi3798MV310 / 1GB 内存 / Android 4.4.2） |
 | 上游版本 | 网易爆米花 TV 官方版 v2.6.27（包名 `com.netease.filmlytv`） |
 | 适用范围 | 仅在当贝 H1 上适配和验证；其他 Android 4.4 设备未测试 |
@@ -33,6 +33,10 @@
 >
 > v1.6.1 修复 4.4 上多出的旧式 38px 标题栏（`Theme.Filmly` 补 `android:windowNoTitle=true`）：
 > 主界面左上角重复的纯白「网易爆米花」、16:9 播放画面左右黑边、暂停时顶部多出的条一并消除。
+>
+> v1.6.2 修复进入应用几秒后闪退的问题：后台设备评分（`VpuScorer.getVpuScore`）在 4.4 上
+> 调用了 API 21 的 `CodecCapabilities.getVideoCapabilities()`，抛出未被捕获的
+> `NoSuchMethodError`；现在 4.4 上跳过该项 VideoCapabilities 探测。
 
 ## 功能状态
 
@@ -61,11 +65,11 @@
 
 ## 安装
 
-1. 从 [Releases](https://github.com/daloyanf/filmly-tv-dangbei-h1/releases/latest) 下载 `baomihua-tv-2.6.27-api19-1.6.1.apk`，校验值见 [`release/SHA256SUMS`](release/SHA256SUMS)。
+1. 从 [Releases](https://github.com/daloyanf/filmly-tv-dangbei-h1/releases/latest) 下载 `baomihua-tv-2.6.27-api19-1.6.2.apk`，校验值见 [`release/SHA256SUMS`](release/SHA256SUMS)。
 2. 用 U 盘拷贝安装，或执行：
 
    ```bash
-   adb install -r baomihua-tv-2.6.27-api19-1.6.1.apk
+   adb install -r baomihua-tv-2.6.27-api19-1.6.2.apk
    ```
 
 **以下情况必须先卸载，否则安装失败：**
@@ -75,7 +79,7 @@
 
 ```bash
 adb uninstall com.netease.filmlytv
-adb install baomihua-tv-2.6.27-api19-1.6.1.apk
+adb install baomihua-tv-2.6.27-api19-1.6.2.apk
 ```
 
 卸载会清除登录状态和缓存，需要重新扫码登录。v1.5.1 及之后的版本可以直接覆盖升级。
@@ -89,10 +93,11 @@ adb install baomihua-tv-2.6.27-api19-1.6.1.apk
 
 | 版本 | 日期 | 主要改动 |
 | :--- | :--- | :--- |
+| v1.6.2 | 2026-12-20 | 修复进入应用几秒后闪退：后台设备评分 `VpuScorer.getVpuScore` 在 4.4 上调用 API 21 的 `CodecCapabilities.getVideoCapabilities()` 抛 `NoSuchMethodError`，4.4 上改为跳过 VideoCapabilities 探测 |
 | v1.6.1 | 2026-12-19 | 修复 4.4 上残留的旧式标题栏：主界面左上角重复的纯白「网易爆米花」、16:9 播放画面左右黑边、暂停时顶部多出的条（`Theme.Filmly` 补 `android:windowNoTitle=true`） |
 | v1.6.0 | 2026-12-19 | 基于官方 2.6.27 重新适配 Android 4.4：修复选季弹窗、残留 RippleDrawable、设置页崩溃，以及翼网盘（天翼）视频无法播放（补 94 个缺失根证书、修掉 HTTP/1.1 拖动卡几分钟） |
 
-更早的 2.6.22 版本（v1.5.2 及以前）在本地 `legacy/2.6.22-api19` 分支，版本记录见该分支的 `release/README.md`。v1.6.1 的详情见 [`release/README.md`](release/README.md)。
+更早的 2.6.22 版本（v1.5.2 及以前）在本地 `legacy/2.6.22-api19` 分支，版本记录见该分支的 `release/README.md`。v1.6.2 的详情见 [`release/README.md`](release/README.md)。
 
 ## 仓库结构
 

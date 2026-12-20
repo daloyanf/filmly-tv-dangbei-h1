@@ -1,6 +1,6 @@
 # 排障与实战坑（当贝 H1 / Android 4.4.2）
 
-v1.6.0/v1.6.1（官方 2.6.27 适配）的排障记录与 H1 平台经验。早期 2.6.22 版本（v1.0.0–v1.5.2）的
+v1.6.0–v1.6.2（官方 2.6.27 适配）的排障记录与 H1 平台经验。早期 2.6.22 版本（v1.0.0–v1.5.2）的
 记录见 `legacy/2.6.22-api19` 分支配套的 `docs/troubleshooting.md`。
 
 ## 日志
@@ -201,6 +201,39 @@ ActionBar，但 PhoneWindow 仍会加载 `screen_title.xml` 的旧式 25dp 标�
 - 播放/暂停时 `dumpsys window windows` 的三个 `SurfaceView` 都是
   `WM.LayoutParams{(0,0)(1920x1080) …}`（修复前是 `(34,38)(1852x1042)` / `(34,38)(1920x1042)`），
   `video_layout` 为 `[0,0][1920,1080]`，播放器自己的标题条从 `y=0` 开始、不再有 38px 偏移。
+
+## 进入应用几秒后闪退：`getVideoCapabilities` 的 `NoSuchMethodError`（v1.6.2 修复）
+
+**现象**（v1.6.1 真机反馈，2026-12-20 15:59 连续两次）：进入 app 首页后过几秒进程退出，
+`dumpsys dropbox --print data_app_crash` 有记录：
+
+```
+FATAL EXCEPTION: DefaultDispatcher-worker-*
+java.lang.NoSuchMethodError: android.media.MediaCodecInfo$CodecCapabilities.getVideoCapabilities
+    at org.videolan.libvlc.cache.strategy.VpuScorer.getVpuScore(Proguard:281)
+    at org.videolan.libvlc.cache.strategy.DeviceProfiler.evaluate(Proguard:4)
+    at org.videolan.libvlc.cache.strategy.StrategyManager$initialize$2.invokeSuspend(Proguard:265)
+    ... (DefaultDispatcher-worker 协程)
+```
+
+**原因**：`VpuScorer.getVpuScore` 探测 HEVC 能力时直接调用
+`MediaCodecInfo$CodecCapabilities.getVideoCapabilities()`（API 21+）。4.4 上抛
+`NoSuchMethodError`，它是 `Error` 不是 `Exception`，外层 `try/catch Exception` 接不住。
+调用发生在 `StrategyManager.initialize` 的后台协程：`IoBenchmark.runBenchmark`（耗时数秒）
+→ `DeviceMetricsCollector.collectDeviceMetrics` → `DeviceProfiler.evaluate` →
+`VpuScorer.getVpuScore`，所以是“进 app 过会”才崩；崩溃发生在评分结果写入
+SharedPreferences 之前，之后每次启动都会重新评分并复现。`tree.patch` 只把 `c/n` 里的
+同类调用改成 `null`，漏了 `VpuScorer`。
+
+**修法**：`patches/upstream-2.6.27/fix_vpuscorer.py` 按 `c/n` 的同样做法，把
+`VpuScorer.getVpuScore` 的 `getVideoCapabilities()` 调用替换为 `null`
+（`const/4 v0, 0x0` + nop），4.4 上跳过 `isSizeSupported` /
+`areSizeAndRateSupported` 探测；已接入 `build.sh`，`verify_tree.py --fixed` 摘要更新为
+`d8d4220c…`。
+
+**验证**（2026-12-20，H1）：先装 slim 测试包，冷启动到 `MainActivity` 等待 30 秒以上
+仍存活、无新 `dropbox` 崩溃；再次冷启动正常；从首页最近观看进 `PlayerActivity` 播放
+12 秒以上存活。随后 `adb install -r` 全量 v1.6.2 包，冷启动正常、无新崩溃。
 
 ## 翼网盘（天翼）视频提示「获取播放地址失败」/ 一直加载 0%（v1.6.0）
 

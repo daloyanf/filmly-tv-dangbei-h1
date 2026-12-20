@@ -1,8 +1,69 @@
 # 发布说明
 
-当前最新：**v1.6.1**（2026-12-19）
+当前最新：**v1.6.2**（2026-12-20）
 
-v1.6.1 是 `main` 分支基于官方 2.6.27 的最新修复版；v1.6.0 是 2.6.27 重新适配 Android 4.4 的首个版本，更早的 2.6.22 版本（v1.0.0–v1.5.2）在 `legacy/2.6.22-api19` 分支。
+v1.6.2 是 `main` 分支基于官方 2.6.27 的最新修复版；v1.6.1 / v1.6.0 是 2.6.27 系列的
+前两个版本，更早的 2.6.22 版本（v1.0.0–v1.5.2）在 `legacy/2.6.22-api19` 分支。
+
+---
+
+## v1.6.2 — 修复进入应用几秒后闪退（2026-12-20）
+
+> **状态：已在当贝 H1 真机验证（slim 测试包与全量 v1.6.2 包）。**
+
+| 项目 | 内容 |
+| --- | --- |
+| 文件 | `baomihua-tv-2.6.27-api19-1.6.2.apk` |
+| 大小 | 56,942,730 字节 |
+| sha256 | `cf11a3f6928452817c7a280ea50b5ea40b84785849426479796ba008f8b9c077` |
+| 基于 | 官方 2.6.27（同 v1.6.0 / v1.6.1） |
+| 签名 | 同 v1.6.0 / v1.6.1 / v1.5.2（证书 SHA-256 `ca411cf8…`），可直接覆盖安装 |
+
+### 修复内容
+
+用户反馈 v1.6.1 进入 app 后过一会儿闪退。`dumpsys dropbox --print data_app_crash`
+里 2026-12-20 15:59:02、15:59:14 连续两条：
+
+```
+FATAL EXCEPTION: DefaultDispatcher-worker-*
+java.lang.NoSuchMethodError: android.media.MediaCodecInfo$CodecCapabilities.getVideoCapabilities
+    at org.videolan.libvlc.cache.strategy.VpuScorer.getVpuScore(Proguard:281)
+    at org.videolan.libvlc.cache.strategy.DeviceProfiler.evaluate(Proguard:4)
+    at org.videolan.libvlc.cache.strategy.StrategyManager$initialize$2.invokeSuspend(Proguard:265)
+    ...
+```
+
+`CodecCapabilities.getVideoCapabilities()` 是 Android 5.0（API 21）才有的接口，
+4.4 上调用会抛 `NoSuchMethodError`。这段代码虽然包在 `try/catch Exception` 里，但
+`NoSuchMethodError` 是 `Error`，catch 不住。它在 `StrategyManager.initialize` 的后台
+协程里执行：先跑 `IoBenchmark`，再采集设备指标，然后 `DeviceProfiler.evaluate` →
+`VpuScorer.getVpuScore` 探测 HEVC 编码能力——所以现象是进 app 后过几秒闪退；崩溃发生
+在评分结果写入缓存之前，之后每次启动都会复现。`tree.patch` 之前只把 `c/n` 里同类的
+`getVideoCapabilities` 调用改成了 `null`，漏了这里的 `VpuScorer`。
+
+修法：新增 `patches/upstream-2.6.27/fix_vpuscorer.py`，与 `c/n` 一致，把
+`VpuScorer.getVpuScore` 里的 `getVideoCapabilities()` 调用替换为 `null`
+（`const/4 v0, 0x0` + nop），4.4 上跳过 `isSizeSupported` /
+`areSizeAndRateSupported` 探测，其余评分逻辑不变；已接入 `build.sh`，
+`verify_tree.py --fixed` 摘要更新为 `d8d4220c…`（19,284 个文件）。
+
+### 真机验证（2026-12-20，H1）
+
+设备：当贝 H1（Hi3798MV310，Android 4.4.2 KOT49H，API19）。
+
+- 先装 slim 测试包（34,765,796 字节，同一修复后解码树）：
+  - 冷启动进入 `MainActivity`，等待 30 秒以上（跨过 IO 基准测试和
+    `DeviceProfiler.evaluate` 的窗口），进程存活、`mCurrentFocus` 仍是
+    `MainActivity`，`dropbox` 无新增崩溃（仍只有 15:59 的两条旧记录）。
+  - `am force-stop` 后再次冷启动，正常进入 `MainActivity`。
+  - 从首页最近观看进入 `PlayerActivity`，播放 12 秒以上进程存活，无新增崩溃。
+- 全量包 `release/baomihua-tv-2.6.27-api19-1.6.2.apk` 已 `adb install -r` 到 H1，
+  冷启动到 `MainActivity` 正常，`dropbox` 无新增崩溃。
+
+静态验证：`verify_tree.py` 基线（19,283 文件，`4ac57c30…`）与修复（19,284 文件，
+`d8d4220c…`）通过；`apksigner verify --print-certs` 证书同前；`zipalign -c -p 4` 通过；
+manifest 同 v1.6.0（sdkVersion 19、versionName 2.6.27、versionCode 1400、targetSdk 29）；
+产物 56,942,730 字节，sha256 `cf11a3f6…`。
 
 ---
 
@@ -159,7 +220,8 @@ manifest 同 v1.6.0（sdkVersion 19、versionName 2.6.27、versionCode 1400、ta
   `versionName=2.6.27`、`versionCode=1400`、`targetSdkVersion=29`。
 - `verify_tree.py` 基线（19,283 个文件，`4ac57c30…`）与修复后（19,284 个文件，多
   一个 `librootca.so`）均通过，忽略 `build/` 与 smali 注释（v1.6.0 发布时修复树摘要为
-  `bb09936f…`；v1.6.1 增加 `fix_window_title.py` 后为 `56a7326d…`）。
+  `bb09936f…`；v1.6.1 增加 `fix_window_title.py` 后为 `56a7326d…`；v1.6.2 增加
+  `fix_vpuscorer.py` 后为 `d8d4220c…`）。
 - 从入库脚本从零重建，APK 的 1628 个条目与发布包 CRC 全等（dex、`resources.arsc`、
   `libvlc.so`、`librootca.so` 逐字节相同；只有 ZIP 时间戳不同）。
 - `librootca.so` 由 NDK r28c 现编，字节可复现；换 NDK 版本要同步
@@ -208,11 +270,11 @@ manifest 同 v1.6.0（sdkVersion 19、versionName 2.6.27、versionCode 1400、ta
 
 ```bash
 # 已是 v1.5.1 或更新的适配包：同签名，直接覆盖升级，登录态和缓存保留
-adb install -r baomihua-tv-2.6.27-api19-1.6.1.apk
+adb install -r baomihua-tv-2.6.27-api19-1.6.2.apk
 
 # 装过官方版，或 v1.5.0 及更早的适配包：先卸载（签名不同，直接 -r 会失败）
 adb uninstall com.netease.filmlytv
-adb install baomihua-tv-2.6.27-api19-1.6.1.apk
+adb install baomihua-tv-2.6.27-api19-1.6.2.apk
 ```
 
 首次启动需要手机扫码登录。
