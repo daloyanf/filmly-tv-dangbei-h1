@@ -1,6 +1,8 @@
 # 构建步骤
 
-v1.6.2 一条命令：官方 2.6.27 包 → `release/baomihua-tv-2.6.27-api19-1.6.2.apk`。全部补丁和脚本都在 `patches/upstream-2.6.27/`。
+准备官方 2.6.27 包后，一条命令：官方 2.6.27 包 →
+`release/baomihua-tv-2.6.27-api19-1.6.2.apk`。全部补丁和脚本都在
+`patches/upstream-2.6.27/`；构建所需的 5 个原生库也随 `main` 放在该目录的 `libs/`。
 
 ## 依赖
 
@@ -11,7 +13,7 @@ v1.6.2 一条命令：官方 2.6.27 包 → `release/baomihua-tv-2.6.27-api19-1.
 | JDK | 21（apksigner 需要） |
 | Android NDK | r28c（28.2.13676358）；只用其中的 clang 编伴生库 `librootca.so`，默认 `~/.local/share/android-sdk/ndk/28.2.13676358`，`NDK=` 可改 |
 | Python | 3.8+ |
-| 其它 | GNU patch、zip；官方 VLC 3.6.2 三库与历史垫片从 v1.5.2 包取 |
+| 其它 | GNU patch、zip；5 个原生库已随仓库在 `patches/upstream-2.6.27/libs/` |
 
 ## 输入包
 
@@ -20,11 +22,13 @@ v1.6.2 一条命令：官方 2.6.27 包 → `release/baomihua-tv-2.6.27-api19-1.
 （TV 版在 2026-12-18 查询为 `2.6.27`，versionCode 1400，minSdk 21）。
 默认放在 `work/upstream/BaoMiHua-TV-2.6.27.apk`（或用 `BASE=` 指定）。
 
-**v1.5.2 发布包** `release/baomihua-tv-2.6.22-api19-1.5.2.apk`（不在仓库里，属于
-`legacy/2.6.22-api19` 分支的版本）：构建时从中取官方 VLC 3.6.2 三库
-（`libvlc.so`/`libvlcjni.so`/`libc++_shared.so`）和历史垫片
-（`libcompat.so`/`libcompatshim.so`）。用 `PREV152=` 可指到别的位置，
-`SWAPLIB=` 可另指官方 VLC 3.6.2 的解包目录。
+**5 个原生库**：`patches/upstream-2.6.27/libs/` 已随 `main` 入库，不需要另行准备
+v1.5.2 发布包。清单、来源和 sha256 见该目录的
+[README.md](../patches/upstream-2.6.27/libs/README.md)。
+v1.6.x 重做的是官方 2.6.27 的 Java/资源适配；播放引擎仍用 v1.4.0 起采用的官方 VLC
+3.6.2 三库（`libvlc.so`/`libvlcjni.so`/`libc++_shared.so`），另配 2.6.22 时期沿用并
+验证过的两个垫片（`libcompat.so`/`libcompatshim.so`）。`LIBS=` 可指向另一份包含这 5 个
+文件的目录；`SWAPLIB=` 可另指官方 VLC 3.6.2 的解包目录（两个垫片仍从 `LIBS` 取）。
 
 ## 一键构建
 
@@ -36,6 +40,7 @@ KS_PASS=$(cat ~/.android-keys/walldav.pass) \
 
 # H1 用的 slim 包（去掉 lib/arm64-v8a/*）：加 SLIM=1
 # 其它变量：NDK=<NDK 目录>  BUILD_TOOLS=<build-tools 目录>  WORK=<中间目录，默认 work/27-rebuild>
+#           LIBS=<5 个原生库目录>  SWAPLIB=<官方 VLC 3.6.2 三库解包目录，可选>
 #           KEYSTORE / KS_ALIAS / KS_PASS 签名密钥库、别名、口令
 # NOFIX=1 仅调试用：跳过第 5 步的修复脚本，只校验重放基线
 ```
@@ -47,8 +52,8 @@ KS_PASS=$(cat ~/.android-keys/walldav.pass) \
 2. `apply_tree.py`：结构重命名（model 包移到 `smali_classes3`、res `$` 资源改名）
    → `patch -p1` 应用 `tree.patch`（语义重放的 smali/资源/manifest 改动）→
    拷入 3 个 PNG；
-3. `patch_libs.py`：换官方 VLC 3.6.2 三库与垫片，对 8 个库注入 `libcompatshim.so`
-   NEEDED，并校验每库 sha256；
+3. `patch_libs.py`：从 `libs/` 取官方 VLC 3.6.2 三库与垫片，对 8 个库注入
+   `libcompatshim.so` NEEDED，并校验每库 sha256；
 4. `verify_tree.py --baseline`：校验重放树与已验证参考树逐字节一致（19,283 个文件）；
 5. 应用修复并 `verify_tree.py --fixed` 校验（19,284 个文件）：
    `fix_ripples.py`（6 个类去 `RippleDrawable`）、`fix_popup.py`（选季弹窗定位）、

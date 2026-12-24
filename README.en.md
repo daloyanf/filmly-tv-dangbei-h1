@@ -4,11 +4,16 @@
 
 NetEase Filmly TV (网易爆米花 TV) for the Dangbei H1 TV box (Android 4.4.2). The official app requires Android 5.0 or newer. This project provides a build that runs on Android 4.4, along with all patches and build scripts.
 
-The current release, **v1.6.2**, is adapted from official **2.6.27** for Android 4.4 (`main`); the earlier 2.6.22 releases (v1.0.0–v1.5.2) live on the `legacy/2.6.22-api19` branch.
+The current release, **v1.6.2**, is adapted from official **2.6.27** for Android 4.4 on the latest main line (`main`).
+
+> **Neither installing nor building needs v1.5.2** — to install, just download the v1.6.2 build.
+>
+> v1.6.x redoes the Android 4.4 adaptation of the official 2.6.27 Java/resource layer; the
+> playback engine still uses the official VLC 3.6.2 libraries adopted in v1.4.0 and the two
+> compatibility shims (`libcompat.so`, `libcompatshim.so`). Those five `.so` files now live
+> in `patches/upstream-2.6.27/libs/` on `main`; building no longer needs a v1.5.2 package.
 
 ## Screenshots
-
-Dangbei H1 screenshots (taken on v1.5.2; the UI is unchanged).
 
 | | |
 | :---: | :---: |
@@ -90,18 +95,24 @@ Uninstalling removes the sign-in state and cache, so you will need to sign in ag
 | v1.6.1 | 2026-12-19 | Removed the leftover legacy title bar on Android 4.4: fixes the duplicated white "网易爆米花" at the top-left of the home screen, the side black bars on 16:9 playback, and the extra bar at the top when paused (`android:windowNoTitle=true` added to `Theme.Filmly`) |
 | v1.6.0 | 2026-12-19 | Adapted official 2.6.27 for Android 4.4 again: fixed the season popup, remaining RippleDrawable references, settings page crashes, and Tianyi Cloud (189) videos failing to play (94 missing root certificates added; HTTP/1.1 seek stalls removed) |
 
-Earlier 2.6.22 releases (v1.5.2 and older) are on the local `legacy/2.6.22-api19` branch; see the release notes on that branch for their history. Details for v1.6.2 are in [`release/README.md`](release/README.md) (Chinese).
+Earlier 2.6.22 releases (v1.5.2 and older) are on the `legacy/2.6.22-api19` branch; see its `release/README.md` for their history. Details for v1.6.2 are in [`release/README.md`](release/README.md) (Chinese).
 
 ## Repository layout
 
 ```
-patches/upstream-2.6.27/   All patches and the one-command build script (build.sh)
+patches/upstream-2.6.27/   All patches, the one-command build script (build.sh) and the five native libraries (libs/)
 docs/                      Build steps, native library notes, troubleshooting, protocol
 release/                   Release notes and checksums
 tools/                     Check and debug tools
+shim/                      libcompat.c source (historical shim, for reference)
 ```
 
-The repository does not include the official APK or any finished build. See [`docs/build.md`](docs/build.md) for build instructions (it also needs a local copy of the v1.5.2 APK for the official VLC libs and legacy shims).
+The source repository does not commit the official APK or any finished build; the finished
+APK is distributed through [Releases](https://github.com/daloyanf/filmly-tv-dangbei-h1/releases),
+and `release/` contains only release notes and checksums. Building from source only
+requires the official 2.6.27 installer; the five native libraries are in
+`patches/upstream-2.6.27/libs/`. See
+[`docs/build.md`](docs/build.md).
 
 ## Project nature
 

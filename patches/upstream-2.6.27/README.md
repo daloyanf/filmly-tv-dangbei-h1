@@ -3,11 +3,17 @@
 ## 背景
 
 2026-12-18 官方 TV 版最新为 **2.6.27**（versionCode `1400`，minSdk 21）。
-它重新做了 R8 混淆/压缩，和 2.6.22（v1.0.0–v1.5.2，`legacy/2.6.22-api19` 分支）
+它重新做了 R8 混淆/压缩，和 2.6.22（v1.0.0–v1.5.2）
 不再是同一套类名、资源 ID 和 native 接口；旧的阶段补丁锚点不能直接复用。
 本目录是 v1.6.2 的全部改动（2.6.27 的 API19 适配 + v1.6.1 标题栏修复 + v1.6.2 设备评分
 闪退修复）：精确的 smali/资源/manifest diff（`tree.patch`）、native 库处理、修复脚本和
 一键构建脚本。
+
+> **5 个原生库已随 `main` 入库**：v1.6.x 重新做的是官方 2.6.27 的 Java/资源适配；播放
+> 引擎仍是 v1.4.0 起采用的官方 VLC 3.6.2 三库，`libcompat.so`/`libcompatshim.so` 两个
+> 垫片也沿用 2.6.22 时期验证过的版本。这 5 个 `.so` 放在本目录的 `libs/`，`patch_libs.py`
+> 直接从那里取，不再依赖 v1.5.2 发布包。来源与 sha256 见
+> [libs/README.md](libs/README.md)。
 
 ## 复现构建
 
@@ -26,7 +32,8 @@ KS_PASS=$(cat ~/.android-keys/walldav.pass) \
 | `build.sh` | 一键构建：解码官方 2.6.27 → 打补丁 → 校验 → 修复 → 回编 → TextView 样式 → 对齐签名；`SLIM=1` 出 slim，`NOFIX=1` 只重放基线 |
 | `tree.patch` | 官方 2.6.27 解码树 → 已验证参考树的精确 diff（3611 个 smali + 资源/manifest/新类；R8 重混淆后类名不可读，故固化精确改动） |
 | `apply_tree.py` | 先做结构重命名（model 包移到 `smali_classes3`、res `$` 资源改 `x`），再 `patch -p1` 应用 `tree.patch`、拷入 3 个 PNG |
-| `patch_libs.py` | 从 v1.5.2 包取官方 VLC 3.6.2 三库与 `libcompat.so`/`libcompatshim.so`，对 8 个库注入 `libcompatshim.so` NEEDED，并校验每库 sha256 |
+| `libs/` | 构建用 5 个原生库：官方 VLC 3.6.2 三库 + `libcompat.so`/`libcompatshim.so`，随 `main` 入库；见 [libs/README.md](libs/README.md) |
+| `patch_libs.py` | 从 `libs/` 取官方 VLC 3.6.2 三库与 `libcompat.so`/`libcompatshim.so`（共 5 个 `.so`），对 8 个库注入 `libcompatshim.so` NEEDED，并校验每库 sha256 |
 | `verify_tree.py` | 忽略 `build/` 和 smali 注释（不同 JDK 对浮点注释末位显示可能不同），校验整树与已验证参考树逐字节一致（`--baseline` 19,283 个文件；`--fixed` 19,284 个文件） |
 | `res/` | `ic_chevron_down.png`、`ic_right_arrow.png`、`ic_checked_default.png`（`apply_tree.py` 拷入）；`ic_radio_checked/unchecked.png`、`ic_storage_checked/unchecked.png`、`ic_hard_drive.png`、`sentry_logo_dark.png`（`fix_settings_vectors.py` 用） |
 | `fix_ripples.py` | 去掉剩余 6 个类里的 `RippleDrawable`（API21+）引用（`m5/a$a`、`r5/x$a`、`chip/a`、`Chip`、`TextInputLayout`、`datepicker/a`） |
@@ -76,7 +83,7 @@ KS_PASS=$(cat ~/.android-keys/walldav.pass) \
   的 OtherCover 直接选 `o6/p`；过滤 `Param.v` 中 `--vout=/--glconv=/
   --no-mediacodec/--codec=`；BottomSheet `H()`/insets/cond_4 跳过；
   `z3/b` 的 vector drawable 回退到 `d2/j`。
-- **官方 VLC 3.6.2 引擎**：把三库换成官方 VLC 3.6.2（来自 v1.5.2 包）；
+- **官方 VLC 3.6.2 引擎**：把三库换成官方 VLC 3.6.2（来自本目录 `libs/`）；
   `HWDecoderUtil` 强制 `ALL`；`getMediaCodecModule` 固定 `mediacodec_jni`；
   2.6.27 fork 的 `IMedia$Stats` 构造器增加一个 long 参数，补官方 15 参
   `createStatsFromNative` 桥接；新增 fork 私有 native 做转发/桩（`*Try` 系列、

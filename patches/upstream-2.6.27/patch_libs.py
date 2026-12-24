@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
-"""native 库阶段：官方 VLC 3.6.2 三库 + 历史垫片 + NEEDED 注入（v1.6.0）。
+"""native 库阶段：VLC 3.6.2 三库 + 历史垫片 + NEEDED 注入（v1.6.x）。
 
-两套垫片的来源（docs/native.md）：
+5 个库随仓库放在本目录的 libs/（来源见 docs/native.md 与 libs/README.md）：
   - libvlc.so / libvlcjni.so / libc++_shared.so：官方 VLC for Android 3.6.2 armeabi-v7a
-    构建（从 v1.5.2 发布包或 SWAPLIB 目录取）；
-  - libcompat.so / libcompatshim.so：v1.5.2 包里已有的历史垫片（早期垫片的源码只在
-    legacy/2.6.22-api19 分支；为与已验证产物逐字节一致，默认从 v1.5.2 包取）。
+    构建（默认从 libs/ 取，可用 --swaplib 指向另一份官方 VLC 3.6.2 解包目录）；
+  - libcompat.so / libcompatshim.so：2.6.22 时期沿用并验证过的历史垫片（libcompat.c 源码
+    见仓库根 shim/；为与已验证产物逐字节一致，默认从 libs/ 取二进制）。
 
 随后只对 8 个仍需要 libcompatshim.so 的库注入 NEEDED（libvlc/libvlcjni 用官方库，
 不需要）。注入方法沿用早期 libcompat 的做法：在 .dynstr 里把一个独占的、足够长的非 Java 符号名
 原地改成 `libcompatshim.so`，再把一个空/废弃的动态标签指过去（详见 docs/native.md）。
-每库指定固定符号（prefer），保证与 v1.6.0 的二进制一致；改完校验 sha256。
+每库指定固定符号（prefer），保证与 v1.6.x 的二进制一致；改完校验 sha256。
 
 用法：
-  python3 patch_libs.py <dec目录> [--prev152 <1.5.2发布包.apk>] [--swaplib <目录>]
+  python3 patch_libs.py <dec目录> [--libs <目录>] [--swaplib <目录>]
 
-默认 prev152：仓库根 release/baomihua-tv-2.6.22-api19-1.5.2.apk
+默认 libs：本目录的 libs/
 """
 import argparse
 import hashlib
@@ -23,16 +23,13 @@ import os
 import struct
 import subprocess
 import sys
-import tempfile
-import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(os.path.dirname(HERE))
 
 LIBDIR = "lib/armeabi-v7a"
 
-# 从 v1.5.2（官方 VLC 3.6.2 + 垫片）取的文件与期望 sha256
-FROM_PREV = {
+# 构建用 5 个库的期望 sha256（随仓库放在 libs/）
+LIBS_SHA256 = {
     "libvlc.so": "d0c4a408fbb3c9e01641e79885959f6d3cbb6f58d4efcc156eab3640e8a49bbf",
     "libvlcjni.so": "8a3a4fbf8b200f87ef0c13b479c2f70449030aaa56ea6e8e40e1c6f42d1b6f55",
     "libc++_shared.so": "092a44574c247982e265743acb1227e11a2f079a765814fef1b627dbfb2b79d5",
@@ -197,33 +194,20 @@ def add_needed(path, prefer):
     return "%s %s -> %s" % (action, oldname[:48], needed.decode())
 
 
-def extract_prev(apk, tmpdir):
-    names = ["%s/%s" % (LIBDIR, n) for n in FROM_PREV]
-    with zipfile.ZipFile(apk) as z:
-        for n in names:
-            try:
-                info = z.getinfo(n)
-            except KeyError:
-                fail("v1.5.2 包缺少 %s: %s" % (n, apk))
-            out = os.path.join(tmpdir, os.path.basename(n))
-            with open(out, "wb") as f:
-                f.write(z.read(info))
-    return tmpdir
-
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("dec")
-    ap.add_argument("--prev152", default=os.path.join(ROOT, "release/baomihua-tv-2.6.22-api19-1.5.2.apk"))
+    ap.add_argument("--libs", default=os.path.join(HERE, "libs"),
+                    help="含 5 个库的目录（默认本目录 libs/）")
     ap.add_argument("--swaplib", default=None,
-                    help="可选：含官方 VLC 3.6.2 armeabi-v7a 三库的目录；libcompat(s)him 仍从 prev152 取")
+                    help="可选：含官方 VLC 3.6.2 armeabi-v7a 三库的目录；libcompat(s)him 仍从 --libs 取")
     args = ap.parse_args()
     dec = args.dec
     libdir = os.path.join(dec, LIBDIR)
     if not os.path.isdir(libdir):
         fail("找不到 %s" % libdir)
-    if not os.path.isfile(args.prev152):
-        fail("找不到 v1.5.2 发布包: %s（可用 --prev152 指定）" % args.prev152)
+    if not os.path.isdir(args.libs):
+        fail("找不到库目录: %s（可用 --libs 指定）" % args.libs)
 
     for name, (prefer, _) in NEEDED_LIBS.items():
         p = os.path.join(libdir, name)
@@ -232,20 +216,22 @@ def main():
         msg = add_needed(p, prefer)
         print("  %-22s %s" % (name, msg or "already has NEEDED libcompatshim.so"))
 
-    with tempfile.TemporaryDirectory() as tmp:
-        extract_prev(args.prev152, tmp)
-        for name in ("libvlc.so", "libvlcjni.so", "libc++_shared.so", "libcompat.so", "libcompatshim.so"):
-            src = os.path.join(tmp, name)
-            if args.swaplib and name in ("libvlc.so", "libvlcjni.so", "libc++_shared.so"):
-                src = os.path.join(args.swaplib, name)
-            if not os.path.isfile(src):
-                fail("缺少 %s" % src)
-            got = sha256_file(src)
-            if got != FROM_PREV[name]:
-                fail("%s 的 sha256 不符（期望 %s，实际 %s；来源 %s）" % (name, FROM_PREV[name], got, src))
-            dst = os.path.join(libdir, name)
-            open(dst, "wb").write(open(src, "rb").read())
-    print("patch_libs: 已替换 VLC 3.6.2 三库并拷入 libcompat/libcompatshim")
+    vlc_libs = ("libvlc.so", "libvlcjni.so", "libc++_shared.so")
+    for name in ("libvlc.so", "libvlcjni.so", "libc++_shared.so", "libcompat.so", "libcompatshim.so"):
+        src = os.path.join(args.libs, name)
+        if args.swaplib and name in vlc_libs:
+            src = os.path.join(args.swaplib, name)
+        if not os.path.isfile(src):
+            fail("缺少 %s" % src)
+        got = sha256_file(src)
+        if got != LIBS_SHA256[name]:
+            fail("%s 的 sha256 不符（期望 %s，实际 %s；来源 %s）" % (name, LIBS_SHA256[name], got, src))
+        dst = os.path.join(libdir, name)
+        with open(src, "rb") as f:
+            data = f.read()
+        with open(dst, "wb") as f:
+            f.write(data)
+    print("patch_libs: 已从 %s 替换 VLC 3.6.2 三库并拷入 libcompat/libcompatshim" % args.libs)
 
     for name, exp in EXPECTED_AFTER.items():
         got = sha256_file(os.path.join(libdir, name))

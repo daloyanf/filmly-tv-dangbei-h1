@@ -18,6 +18,9 @@ build/
 *.so
 *.o
 
+# 例外：构建所需的 5 个原生库随 main 入库（官方 VLC 3.6.2 三库 + 两个垫片）
+!patches/upstream-2.6.27/libs/*.so
+
 # ---------------------------------------------------------------------------
 # 签名材料（绝不入库）
 # ---------------------------------------------------------------------------
@@ -66,6 +69,7 @@ desktop.ini
 *.orig
 *.rej
 
-# 注意：patches/upstream-2.6.27/res/*.png（补丁资源）与
-# patches/upstream-2.6.27/rootca/ca-certificates.crt（根证书包）必须入库——
-# 不要加 *.png 或 *.crt 规则。
+# 注意：patches/upstream-2.6.27/res/*.png（补丁资源）、
+# patches/upstream-2.6.27/rootca/ca-certificates.crt（根证书包）与
+# patches/upstream-2.6.27/libs/*.so（构建用原生库）必须入库——
+# 不要加 *.png、*.crt 规则，也不要移除 libs 的例外。

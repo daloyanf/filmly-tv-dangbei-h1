@@ -9,7 +9,7 @@
   # devlib/ = 设备 /system/lib/*.so 的快照（至少 libc/libm/libdl/liblog/libstdc++/libz/libEGL/libGLESv2）
   # 别忘了把 APK 自带的 libc++_shared.so 也作为 provider 传进来，否则 C++ 符号会误报
 
-输出：缺失符号列表（按字母序），可直接对照垫片源码（legacy 分支的 shim/libcompat.c）。
+输出：缺失符号列表（按字母序），可直接对照垫片源码（仓库根 `shim/libcompat.c`）。
 """
 import glob
 import os

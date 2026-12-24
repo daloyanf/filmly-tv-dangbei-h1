@@ -12,8 +12,9 @@
 # 环境变量：
 #   BASE      官方 BaoMiHua-TV-2.6.27.apk（默认 work/upstream/BaoMiHua-TV-2.6.27.apk）
 #   OUT       输出 APK（必填）
-#   PREV152   v1.5.2 发布包，提供官方 VLC 3.6.2 三库与历史垫片
-#             （默认 release/baomihua-tv-2.6.22-api19-1.5.2.apk）
+#   LIBS      5 个原生库的目录（官方 VLC 3.6.2 三库 + 两个历史垫片）
+#             （默认 patches/upstream-2.6.27/libs/，随仓库提供）
+#   SWAPLIB   可选：官方 VLC 3.6.2 三库的解包目录（两个垫片仍从 LIBS 取）
 #   WORK      中间目录（默认 work/27-rebuild；每次重建会删掉其中的 dec/）
 #   NDK       Android NDK 目录，只用其中的 clang 编伴生库 librootca.so
 #             （默认 ~/.local/share/android-sdk/ndk/28.2.13676358，产物 sha256 已固定）
@@ -24,7 +25,7 @@
 # 步骤：
 #   1. apktool 解码官方 2.6.27
 #   2. apply_tree.py：结构重命名 + tree.patch（精确 smali/资源/manifest 改动）+ 3 个 PNG
-#   3. patch_libs.py：换官方 VLC 3.6.2 三库 + 垫片 + 8 个库注入 libcompatshim NEEDED
+#   3. patch_libs.py：从 libs/ 取官方 VLC 3.6.2 三库 + 垫片 + 8 个库注入 libcompatshim NEEDED
 #   4. verify_tree.py --baseline：校验重放树与已验证的参考树逐字节一致
 #   5. 应用修复（NOFIX=1 可跳过）并 verify_tree.py --fixed 校验：
 #      fix_ripples.py（6 个类去 RippleDrawable）
@@ -35,7 +36,7 @@
 #      fix_vpuscorer.py（VpuScorer 跳过 API21 getVideoCapabilities 探测，防启动后闪退）
 #   6. apktool b --use-aapt2 回编
 #   7. patch_textview_style.py（resources.arsc 的 TextView 样式 parent）
-#   8. zipalign + apksigner（minSdk 19，v1+v2，v3 off；与 v1.5.2 同证书）
+#   8. zipalign + apksigner（minSdk 19，v1+v2，v3 off；与 v1.6.x 同证书）
 # =============================================================================
 set -euo pipefail
 
@@ -43,7 +44,8 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
 BASE=${BASE:-$ROOT/work/upstream/BaoMiHua-TV-2.6.27.apk}
 OUT=${OUT:?请设置 OUT=输出 apk 路径}
-PREV152=${PREV152:-$ROOT/release/baomihua-tv-2.6.22-api19-1.5.2.apk}
+LIBS=${LIBS:-$HERE/libs}
+SWAPLIB=${SWAPLIB:-}
 WORK=${WORK:-$ROOT/work/27-rebuild}
 KS=${KEYSTORE:-$HOME/.android-keys/walldav.jks}
 KS_ALIAS=${KS_ALIAS:-walldav}
@@ -53,7 +55,7 @@ SLIM=${SLIM:-0}
 : "${KS_PASS:?请设置 KS_PASS=签名口令（例如 KS_PASS=$(cat ~/.android-keys/walldav.pass)）}"
 
 [ -f "$BASE" ] || { echo "FATAL: 找不到官方包 BASE=$BASE"; exit 1; }
-[ -f "$PREV152" ] || { echo "FATAL: 找不到 v1.5.2 包 PREV152=$PREV152"; exit 1; }
+[ -d "$LIBS" ] || { echo "FATAL: 找不到原生库目录 LIBS=$LIBS"; exit 1; }
 [ -x "$BT/zipalign" ] && [ -x "$BT/apksigner" ] || { echo "FATAL: 找不到 BUILD_TOOLS 下的 zipalign/apksigner: $BT"; exit 1; }
 command -v apktool >/dev/null || { echo "FATAL: 需要 apktool"; exit 1; }
 command -v patch >/dev/null || { echo "FATAL: 需要 GNU patch"; exit 1; }
@@ -73,7 +75,11 @@ echo "== 2. 应用 smali/资源/manifest 补丁"
 python3 "$HERE/apply_tree.py" "$WORK/dec"
 
 echo "== 3. 处理 native 库（VLC 3.6.2 + 垫片 + NEEDED）"
-python3 "$HERE/patch_libs.py" "$WORK/dec" --prev152 "$PREV152"
+if [ -n "$SWAPLIB" ]; then
+    python3 "$HERE/patch_libs.py" "$WORK/dec" --libs "$LIBS" --swaplib "$SWAPLIB"
+else
+    python3 "$HERE/patch_libs.py" "$WORK/dec" --libs "$LIBS"
+fi
 
 echo "== 4. 校验重放树（基线）"
 python3 "$HERE/verify_tree.py" "$WORK/dec" --baseline

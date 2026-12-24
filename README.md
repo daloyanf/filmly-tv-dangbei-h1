@@ -4,11 +4,15 @@
 
 让当贝 H1（Android 4.4.2）用上网易爆米花 TV（Filmly TV）。官方版最低要求 Android 5.0，本项目提供可在 Android 4.4 上使用的适配包，以及全部补丁和构建脚本。
 
-当前版本 **v1.6.2** 基于官方 **2.6.27** 适配 Android 4.4（`main` 分支）；此前的 2.6.22 版本（v1.0.0–v1.5.2）保留在 `legacy/2.6.22-api19` 分支。
+当前版本 **v1.6.2** 基于官方 **2.6.27** 适配 Android 4.4，位于最新主线 `main`。
+
+> **安装和构建都不需要 v1.5.2**：安装直接下载 v1.6.2 成品包即可。
+>
+> v1.6.x 以官方 2.6.27 重做 Java/资源层的 API19 适配；播放引擎仍沿用 v1.4.0 起采用的
+> 官方 VLC 3.6.2 三库和 `libcompat.so` / `libcompatshim.so` 两个垫片。这 5 个 `.so` 已随
+> `main` 放在 `patches/upstream-2.6.27/libs/`，构建不需要 v1.5.2 发布包。
 
 ## 界面截图
-
-以下为当贝 H1 真机画面（沿用 v1.5.2 时期截图，界面未变）。
 
 | | |
 | :---: | :---: |
@@ -97,18 +101,23 @@ adb install baomihua-tv-2.6.27-api19-1.6.2.apk
 | v1.6.1 | 2026-12-19 | 修复 4.4 上残留的旧式标题栏：主界面左上角重复的纯白「网易爆米花」、16:9 播放画面左右黑边、暂停时顶部多出的条（`Theme.Filmly` 补 `android:windowNoTitle=true`） |
 | v1.6.0 | 2026-12-19 | 基于官方 2.6.27 重新适配 Android 4.4：修复选季弹窗、残留 RippleDrawable、设置页崩溃，以及翼网盘（天翼）视频无法播放（补 94 个缺失根证书、修掉 HTTP/1.1 拖动卡几分钟） |
 
-更早的 2.6.22 版本（v1.5.2 及以前）在本地 `legacy/2.6.22-api19` 分支，版本记录见该分支的 `release/README.md`。v1.6.2 的详情见 [`release/README.md`](release/README.md)。
+更早的 2.6.22 版本（v1.5.2 及以前）见 `legacy/2.6.22-api19` 分支的 `release/README.md`。v1.6.2 的详情见 [`release/README.md`](release/README.md)。
 
 ## 仓库结构
 
 ```
-patches/upstream-2.6.27/   全部补丁与一键构建脚本（build.sh）
+patches/upstream-2.6.27/   全部补丁、一键构建脚本（build.sh）与 5 个原生库（libs/）
 docs/                      构建步骤、原生库说明、排障记录、协议
 release/                   发布说明与校验值
 tools/                     检查与调试工具
+shim/                      libcompat.c 源码（历史垫片，参考用）
 ```
 
-本仓库不包含官方安装包和成品 APK。构建方法见 [`docs/build.md`](docs/build.md)（还需要本地放一份 v1.5.2 包提供官方 VLC 三库与垫片）。
+源码仓库不提交官方安装包和成品 APK；成品 APK 由
+[Releases](https://github.com/daloyanf/filmly-tv-dangbei-h1/releases) 提供，`release/`
+只放发布说明与校验值。从源码构建只需自行准备官方 2.6.27 安装包；5 个原生库已在
+`patches/upstream-2.6.27/libs/`。步骤见
+[`docs/build.md`](docs/build.md)。
 
 ## 项目性质
 
